@@ -1,0 +1,11 @@
+---
+roles:
+  - name: user-access
+    src: https://github.com/SAMA-PARTNERS/crcz-ansible-roles
+    scm: git
+    version: v1.0.0
+
+  - name: disable-qxl
+    src: https://github.com/SAMA-PARTNERS/crcz-ansible-roles
+    scm: git
+    version: v1.0.0

@@ -1,0 +1,9 @@
+---
+- name: Ensure /etc/hosts contains lab hostnames (no DNS required)
+  blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ORYXYBER IR-DA-02"
+    block: |
+      10.10.50.10 analyst
+      10.10.50.20 srv01
+      10.10.50.30 attacker

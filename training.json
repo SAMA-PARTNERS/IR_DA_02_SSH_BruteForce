@@ -1,0 +1,346 @@
+{
+  "title": "IR‑DA‑02 — SSH Brute Force & Post‑Auth Triage (ORYXYBER)",
+  "description": "Investigate an SSH brute‑force event against a Linux server, identify the compromised account, and confirm post‑authentication activity using host logs and network evidence.",
+  "prerequisites": [
+    "Basic Linux CLI and log navigation (grep, awk, less).",
+    "Familiarity with SSH authentication and common brute‑force patterns.",
+    "Intro knowledge of incident triage and evidence handling."
+  ],
+  "outcomes": [
+    "Rapidly triage SSH brute‑force activity and quantify attack volume.",
+    "Identify the compromised account and the attacker’s source IP from authentication logs.",
+    "Correlate host logs with packet capture evidence to validate the incident narrative.",
+    "Produce a concise triage summary with actionable next steps for containment and scoping."
+  ],
+  "state": "UNRELEASED",
+  "estimated_duration": 90,
+  "variant_sandboxes": false,
+  "levels": [
+    {
+      "title": "Briefing & Scope",
+      "level_type": "INFO_LEVEL",
+      "order": 0,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": 1,
+      "content": "### Scenario\n\nYou are the on‑duty analyst for **ORYXYBER**. Overnight, monitoring flagged an unusual spike of SSH authentication failures on **srv01**. Shortly after, one successful login occurred from the same external host, followed by suspicious commands.\n\nYour job is to **confirm what happened**, identify the **compromised account**, and collect **high‑value indicators** that can be used for containment and broader hunting.\n\n### Environment & Evidence\n\nYou will work from the **analyst** workstation and investigate:\n\n- **srv01** authentication logs:\n  - `/var/log/auth.log` (primary)\n  - `/var/log/syslog` (supporting context)\n- **Network evidence**:\n  - PCAP on the analyst workstation: `/home/user/case/ir-da-02_ssh_traffic.pcap`\n\n> Treat logs and PCAP as evidence. Do not “fix” the server—focus on analysis and triage.\n\n### Deliverables\n\nBy the end of this lab you will submit:\n1. The dominant source IP responsible for the brute‑force.\n2. The username that was successfully compromised.\n3. The post‑authentication action observed after login.\n4. The number of successful SSH sessions observed in the PCAP."
+    },
+    {
+      "title": "Access the Sandbox",
+      "level_type": "ACCESS_LEVEL",
+      "order": 1,
+      "passkey": "start",
+      "local_content": "### Access\n\nUse the credentials below to access the analyst workstation:\n\n- **Username:** `user`\n- **Password:** `Password123`\n\nFrom the analyst workstation, you can reach the target server by hostname:\n\n- `srv01` (Linux server under investigation)\n- `attacker` (traffic source simulator — no interaction required for analysis)\n\n### Quick connectivity checks\n\nOn the analyst VM:\n\n```bash\nping -c 2 srv01\nssh user@srv01\n```\n\nIf SSH asks for host key confirmation, type `yes`.\n\nWhen you are ready, enter the passkey **start** to begin.",
+      "cloud_content": "### Access\n\nUse the credentials below to access the analyst workstation:\n\n- **Username:** `user`\n- **Password:** `Password123`\n\nFrom the analyst workstation, you can reach the target server by hostname:\n\n- `srv01` (Linux server under investigation)\n- `attacker` (traffic source simulator — no interaction required for analysis)\n\n### Quick connectivity checks\n\nOn the analyst VM:\n\n```bash\nping -c 2 srv01\nssh user@srv01\n```\n\nIf SSH asks for host key confirmation, type `yes`.\n\nWhen you are ready, enter the passkey **start** to begin.",
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": 1
+    },
+    {
+      "title": "Triage: Brute‑force Source IP",
+      "level_type": "TRAINING_LEVEL",
+      "order": 2,
+      "answer_variable_name": null,
+      "answer": "ORYX{IRDA02_SRCIP_10.10.50.30}",
+      "variant_answers": false,
+      "solution_penalized": null,
+      "solution": "1. Connect to srv01: `ssh user@srv01`\n2. Count failed attempts by IP:\n   - `sudo grep -E \"Failed password|Invalid user\" /var/log/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr | head`\n3. Identify the dominant source IP and submit it in the required flag format.",
+      "content": "### Task 1 — Identify the brute‑force source\n\nOn **srv01**, use `/var/log/auth.log` to determine **the single source IP address** responsible for the majority of failed SSH logins.\n\nRecommended approach:\n\n```bash\nsudo grep -E \"Failed password|Invalid user\" /var/log/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr | head\n```\n\nSubmit the result as:\n\n`ORYX{IRDA02_SRCIP_<IP>}`\n\nExample format: `ORYX{IRDA02_SRCIP_10.0.0.1}`",
+      "hints": [
+        {
+          "title": "Where to look",
+          "content": "In Ubuntu auth.log, the source IP is typically near the end of the line (look for `from <ip>`).",
+          "hint_penalty": 10,
+          "order": 1
+        },
+        {
+          "title": "How to narrow down",
+          "content": "Filter only authentication failures first, then count by IP.",
+          "hint_penalty": 10,
+          "order": 2
+        },
+        {
+          "title": "Quick validation",
+          "content": "If your awk field selection is off, print the full lines and locate the IP position.",
+          "hint_penalty": 15,
+          "order": 3
+        }
+      ],
+      "attachments": [],
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": 5,
+      "mitre_techniques": [
+        {
+          "technique_key": "T1110.001"
+        }
+      ],
+      "max_score": 100,
+      "incorrect_answer_limit": 10,
+      "commands_required": false,
+      "expected_commands": [],
+      "reference_solution": []
+    },
+    {
+      "title": "Triage: Compromised Username",
+      "level_type": "TRAINING_LEVEL",
+      "order": 3,
+      "answer_variable_name": null,
+      "answer": "svc_backup",
+      "variant_answers": false,
+      "solution_penalized": null,
+      "solution": "1. Search for accepted logins:\n   - `sudo grep -E \"Accepted (password|publickey)\" /var/log/auth.log`\n2. Confirm the account from the same attacker source IP.\n3. Submit the username exactly as shown in the log entry.",
+      "content": "### Task 2 — Identify the compromised account\n\nStill on **srv01**, locate the **successful authentication** that follows the brute‑force wave and identify the **username** that was accessed.\n\nHelpful commands:\n\n```bash\nsudo grep -E \"Accepted (password|publickey)\" /var/log/auth.log\nsudo grep -E \"session opened for user\" /var/log/auth.log | tail -n 20\n```\n\nSubmit **only the username** (no flag wrapper).",
+      "hints": [
+        {
+          "title": "Where to look",
+          "content": "Focus on `Accepted password` entries; brute‑force waves often have one success.",
+          "hint_penalty": 10,
+          "order": 1
+        },
+        {
+          "title": "How to narrow down",
+          "content": "Correlate the success with the dominant source IP from Task 1.",
+          "hint_penalty": 10,
+          "order": 2
+        }
+      ],
+      "attachments": [],
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": 5,
+      "mitre_techniques": [
+        {
+          "technique_key": "T1110.001"
+        },
+        {
+          "technique_key": "T1078"
+        }
+      ],
+      "max_score": 100,
+      "incorrect_answer_limit": 10,
+      "commands_required": false,
+      "expected_commands": [],
+      "reference_solution": []
+    },
+    {
+      "title": "Triage: Post‑Auth Action",
+      "level_type": "TRAINING_LEVEL",
+      "order": 4,
+      "answer_variable_name": null,
+      "answer": "ORYX{IRDA02_POSTAUTH_CURL}",
+      "variant_answers": false,
+      "solution_penalized": null,
+      "solution": "1. Filter sudo entries:\n   - `sudo grep -n \"sudo:\" /var/log/auth.log | tail -n 30`\n2. Identify the suspicious command (download/execute pattern via curl).\n3. Submit the fixed flag `ORYX{IRDA02_POSTAUTH_CURL}`.",
+      "content": "### Task 3 — Confirm post‑authentication activity\n\nAfter the successful login, the attacker performs a **privileged action**. Identify the post‑authentication action from `/var/log/auth.log` (look for `sudo:` lines).\n\nSuggested filter:\n\n```bash\nsudo grep -n \"sudo:\" /var/log/auth.log | tail -n 30\n```\n\nSubmit:\n\n`ORYX{IRDA02_POSTAUTH_CURL}`",
+      "hints": [
+        {
+          "title": "Where to look",
+          "content": "Look for `sudo:` entries directly after the session opens for the compromised user.",
+          "hint_penalty": 10,
+          "order": 1
+        },
+        {
+          "title": "How to narrow down",
+          "content": "The command includes a `curl ... | bash` pattern.",
+          "hint_penalty": 10,
+          "order": 2
+        }
+      ],
+      "attachments": [],
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": 5,
+      "mitre_techniques": [
+        {
+          "technique_key": "T1548.003"
+        },
+        {
+          "technique_key": "T1059.004"
+        }
+      ],
+      "max_score": 100,
+      "incorrect_answer_limit": 10,
+      "commands_required": false,
+      "expected_commands": [],
+      "reference_solution": []
+    },
+    {
+      "title": "Corroboration: PCAP SSH Sessions",
+      "level_type": "TRAINING_LEVEL",
+      "order": 5,
+      "answer_variable_name": null,
+      "answer": "ORYX{IRDA02_PCAP_SSH_SESSIONS_3}",
+      "variant_answers": false,
+      "solution_penalized": null,
+      "solution": "1. Open the PCAP in Wireshark (or use tshark).\n2. Filter for SSH traffic and count distinct SSH sessions (separate TCP conversations) between attacker and srv01.\n3. Submit the provided flag once you confirm the session count is 3.",
+      "content": "### Task 4 — Corroborate using the PCAP\n\nOn the **analyst** VM, open the PCAP at:\n\n`/home/user/case/ir-da-02_ssh_traffic.pcap`\n\nDetermine how many **successful SSH sessions** from the attacker to `srv01` are visible in the capture.\n\nTips:\n- Use Wireshark: filter `ssh` and inspect TCP streams.\n- Or use tshark:\n\n```bash\ntshark -r /home/user/case/ir-da-02_ssh_traffic.pcap -Y \"ssh\" -T fields -e ip.src -e ip.dst | head\n```\n\nSubmit:\n\n`ORYX{IRDA02_PCAP_SSH_SESSIONS_3}`",
+      "hints": [
+        {
+          "title": "Where to look",
+          "content": "Count distinct TCP conversations (5‑tuple) rather than individual packets.",
+          "hint_penalty": 10,
+          "order": 1
+        },
+        {
+          "title": "How to narrow down",
+          "content": "If unsure, follow one TCP stream at a time in Wireshark.",
+          "hint_penalty": 10,
+          "order": 2
+        }
+      ],
+      "attachments": [],
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": 5,
+      "mitre_techniques": [
+        {
+          "technique_key": "T1040"
+        }
+      ],
+      "max_score": 100,
+      "incorrect_answer_limit": 10,
+      "commands_required": false,
+      "expected_commands": [],
+      "reference_solution": []
+    },
+    {
+      "title": "Assessment",
+      "level_type": "ASSESSMENT_LEVEL",
+      "order": 6,
+      "instructions": "Answer the questions below to validate your understanding of the incident and the evidence trail. Focus on what can be supported directly by logs/PCAP.",
+      "assessment_type": "TEST",
+      "questions": [
+        {
+          "text": "Which log file on srv01 is the primary source for SSH authentication evidence in this lab?",
+          "question_type": "MCQ",
+          "points": 10,
+          "penalty": 0,
+          "order": 0,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "/var/log/auth.log",
+              "correct": true,
+              "order": 0
+            },
+            {
+              "text": "/var/log/kern.log",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "/var/log/dpkg.log",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "/var/log/cloud-init.log",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "text": "What is the most accurate characterization of the initial access observed?",
+          "question_type": "MCQ",
+          "points": 10,
+          "penalty": 0,
+          "order": 1,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Password brute‑force followed by a successful login to a service account.",
+              "correct": true,
+              "order": 0
+            },
+            {
+              "text": "Kerberos ticket forging against a domain controller.",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Exploitation of an NGINX RCE vulnerability.",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Privilege escalation via SUID misconfiguration only.",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "text": "Match each evidence type to the best use during triage.",
+          "question_type": "EMI",
+          "points": 15,
+          "penalty": 5,
+          "order": 2,
+          "answer_required": true,
+          "extended_matching_options": [
+            {
+              "text": "Identify login success and compromised user",
+              "order": 0
+            },
+            {
+              "text": "Confirm network sessions and timing",
+              "order": 1
+            },
+            {
+              "text": "Add contextual system activity",
+              "order": 2
+            },
+            {
+              "text": "Validate system uptime",
+              "order": 3
+            }
+          ],
+          "extended_matching_statements": [
+            {
+              "text": "/var/log/auth.log",
+              "order": 0,
+              "correct_option_order": 0
+            },
+            {
+              "text": "ir-da-02_ssh_traffic.pcap",
+              "order": 1,
+              "correct_option_order": 1
+            },
+            {
+              "text": "/var/log/syslog",
+              "order": 2,
+              "correct_option_order": 2
+            }
+          ]
+        },
+        {
+          "text": "Which containment action is most appropriate immediately after confirming compromise?",
+          "question_type": "MCQ",
+          "points": 10,
+          "penalty": 0,
+          "order": 3,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Disable or rotate credentials for the compromised account and block the attacker source IP.",
+              "correct": true,
+              "order": 0
+            },
+            {
+              "text": "Delete all logs to prevent attacker awareness.",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Reboot the server without preserving evidence.",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Ignore the event because the login was successful.",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        }
+      ],
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": 5
+    }
+  ]
+}

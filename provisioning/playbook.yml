@@ -1,0 +1,44 @@
+---
+- name: Basic console compatibility (optional)
+  hosts: all
+  become: true
+  tasks:
+    - name: Include disable-qxl (if applicable)
+      include_role:
+        name: disable-qxl
+      ignore_errors: true
+
+- name: Configure user access for trainees
+  hosts: all
+  become: true
+  roles:
+    - role: user-access
+      vars:
+        user_access_username: "user"
+        user_access_password: "Password123"
+        user_access_sudo: true
+        user_access_enable_password_auth: true
+
+- name: Ensure hostname resolution without DNS
+  hosts: all
+  become: true
+  roles:
+    - role: hosts_setup
+
+- name: Setup analyst workstation
+  hosts: analyst
+  become: true
+  roles:
+    - role: analyst_setup
+
+- name: Setup target host evidence (srv01)
+  hosts: srv01
+  become: true
+  roles:
+    - role: srv01_setup
+
+- name: Setup attacker node (minimal)
+  hosts: attacker
+  become: true
+  roles:
+    - role: attacker_setup

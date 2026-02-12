@@ -1,0 +1,19 @@
+IR‑DA‑02 — SSH Brute Force & Post‑Auth Triage (Player Guide)
+
+What you will learn
+- How to extract high-confidence IOCs from Linux SSH authentication logs
+- How to build a basic timeline (failures → success → privilege use)
+- How to corroborate host evidence with a packet capture
+- How to summarize incident facts in a way that supports escalation decisions
+
+What you will practice
+- Fast log pivoting (grep, awk, less)
+- Separating background noise from attacker activity
+- Validating assumptions with two evidence sources (logs + PCAP)
+
+Deliverable (for real operations)
+By the end, you should be able to tell an IR lead:
+- Attacker source IP and timeframe
+- Compromised account
+- First privileged action after access
+- Confidence level and next recommended containment steps

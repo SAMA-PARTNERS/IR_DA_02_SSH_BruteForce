@@ -1,0 +1,48 @@
+name: ir-da-02-ssh-bruteforce
+hosts:
+  - name: analyst
+    base_box:
+      image: ubuntu-noble-x86_64
+      mgmt_user: ubuntu
+    flavor: standard.small
+  - name: srv01
+    base_box:
+      image: debian-12-x86_64
+      mgmt_user: debian
+    flavor: standard.small
+  - name: attacker
+    base_box:
+      image: kali
+      mgmt_user: debian
+    flavor: standard.small
+routers:
+  - name: r1
+    base_box:
+      image: debian-12-x86_64
+      mgmt_user: debian
+    flavor: standard.small
+networks:
+  - name: corp-net
+    cidr: 10.10.50.0/24
+    accessible_by_user: true
+net_mappings:
+  - host: analyst
+    network: corp-net
+    ip: 10.10.50.10
+  - host: srv01
+    network: corp-net
+    ip: 10.10.50.20
+  - host: attacker
+    network: corp-net
+    ip: 10.10.50.30
+router_mappings:
+  - router: r1
+    network: corp-net
+    ip: 10.10.50.1
+groups:
+  - name: grp-analyst
+    nodes: [analyst]
+  - name: grp-srv
+    nodes: [srv01]
+  - name: grp-attacker
+    nodes: [attacker]

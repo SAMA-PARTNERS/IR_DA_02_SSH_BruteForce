@@ -1,0 +1,48 @@
+---
+- name: Install analysis tooling
+  apt:
+    name:
+      - tcpdump
+      - tshark
+      - jq
+      - ripgrep
+      - net-tools
+      - iputils-ping
+      - curl
+    update_cache: yes
+
+- name: Create case directory
+  file:
+    path: /home/user/case
+    state: directory
+    owner: user
+    group: user
+    mode: "0755"
+
+- name: Copy packet capture to analyst case folder
+  copy:
+    src: ir-da-02_ssh_traffic.pcap
+    dest: /home/user/case/ir-da-02_ssh_traffic.pcap
+    owner: user
+    group: user
+    mode: "0644"
+
+- name: Drop quick commands sheet
+  copy:
+    dest: /home/user/case/cheatsheet.txt
+    owner: user
+    group: user
+    mode: "0644"
+    content: |
+      IR‑DA‑02 quick pivots
+      ---------------------
+      # srv01 auth log pivots
+      sudo grep -E "Failed password|Invalid user|Accepted password|sudo:" /var/log/auth.log | less
+      sudo grep "Accepted password" /var/log/auth.log | head
+
+      # Find top source IPs for failures
+      sudo grep "Failed password" /var/log/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr | head
+
+      # PCAP quick checks
+      tshark -r ir-da-02_ssh_traffic.pcap -Y "tcp.port==22" -c 20
+      strings -n 10 ir-da-02_ssh_traffic.pcap | rg "ORYX\{"

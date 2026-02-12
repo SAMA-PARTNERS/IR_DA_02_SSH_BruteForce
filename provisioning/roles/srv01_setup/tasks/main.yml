@@ -1,0 +1,32 @@
+---
+- name: Install required services
+  apt:
+    name:
+      - openssh-server
+      - rsyslog
+      - curl
+    update_cache: yes
+
+- name: Ensure ssh service running
+  service:
+    name: ssh
+    state: started
+    enabled: yes
+  ignore_errors: true
+
+- name: Ensure /opt/oryxyber exists
+  file:
+    path: /opt/oryxyber
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy evidence generator
+  copy:
+    src: generate_evidence.sh
+    dest: /opt/oryxyber/generate_evidence.sh
+    mode: "0755"
+
+- name: Run evidence generator (creates large auth.log/syslog)
+  command: /opt/oryxyber/generate_evidence.sh

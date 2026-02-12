@@ -1,0 +1,17 @@
+---
+- name: Ensure basic tools available
+  apt:
+    name:
+      - curl
+      - net-tools
+      - iputils-ping
+    update_cache: yes
+  ignore_errors: true
+
+- name: Drop attacker readme (optional)
+  copy:
+    dest: /home/user/ATTACKER_NODE_README.txt
+    mode: "0644"
+    content: |
+      This node exists for realism only.
+      The evidence used in IR‑DA‑02 is pre-seeded on srv01 (auth.log) and staged on analyst (PCAP).
